@@ -1,0 +1,62 @@
+[package]
+name = "rustdeskx-server"
+version = "0.1.0"
+authors = ["RustDeskX"]
+edition = "2021"
+build = "build.rs"
+description = "RustDeskX ID and Relay Server (hbbs + hbbr)"
+default-run = "hbbs"
+
+[lib]
+name = "hbbs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hbbs"
+path = "src/main.rs"
+
+[[bin]]
+name = "hbbr"
+path = "src/hbbr.rs"
+
+[[bin]]
+name = "rustdesk-utils"
+path = "src/utils.rs"
+
+[dependencies]
+hbb_common = { path = "../libs/hbb_common" }
+protobuf = { version = "3.7", features = ["with-bytes"] }
+tokio = { version = "1.44", features = ["full"] }
+flexi_logger = { version = "0.27", features = ["async"] }
+serde = "1.0"
+serde_derive = "1.0"
+serde_json = "1.0"
+lazy_static = "1.5"
+clap = "2"
+rust-ini = "0.18"
+base64 = "0.22"
+sqlx = { version = "0.6", features = ["runtime-tokio-rustls", "sqlite", "macros", "chrono", "json"] }
+deadpool = "0.8"
+async-trait = "0.1"
+async-speed-limit = { git = "https://github.com/open-trade/async-speed-limit" }
+uuid = { version = "1.16", features = ["v4"] }
+chrono = "0.4"
+once_cell = "1.18"
+sodiumoxide = "0.2"
+tokio-tungstenite = { git = "https://github.com/rustdesk-org/tokio-tungstenite", rev = "c241b11b03de4881faf1ecd2fe6e867c92f3013b", version = "0.29" }
+tungstenite = "0.29"
+ipnetwork = "0.20"
+local-ip-address = "0.5.1"
+dns-lookup = "1.0.8"
+
+[build-dependencies]
+hbb_common = { path = "../libs/hbb_common" }
+
+[patch.crates-io]
+tungstenite = { git = "https://github.com/rustdesk-org/tungstenite-rs", rev = "efce47e5364f00a63302cf07ab1fb13ded478914" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = 'abort'
+strip = true

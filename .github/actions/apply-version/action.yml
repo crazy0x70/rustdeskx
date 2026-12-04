@@ -1,0 +1,22 @@
+name: Apply RustDeskX version
+description: Validate and apply a RustDeskX release version across repository manifests.
+
+inputs:
+  version:
+    description: Release version without leading v (e.g. 0.1.0)
+    required: true
+  build-number:
+    description: Positive integer build number for Flutter/Android/iOS manifests
+    required: false
+    default: "1"
+
+runs:
+  using: composite
+  steps:
+    - name: Apply version to repository manifests
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BUILD_NUMBER: ${{ inputs.build-number }}
+      run: |
+        python3 "${GITHUB_WORKSPACE}/.github/scripts/set-version.py" --version "$INPUT_VERSION" --build-number "$INPUT_BUILD_NUMBER"
