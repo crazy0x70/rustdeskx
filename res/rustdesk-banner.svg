@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" width="640" height="160">
+  <defs>
+    <linearGradient id="bannerBg" x1="24" y1="24" x2="136" y2="136" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#254EDB"/>
+      <stop offset="0.54" stop-color="#3B66F5"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="bannerAccent" x1="104" y1="56" x2="56" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A5F3FC"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="112" height="112" rx="25" fill="url(#bannerBg)"/>
+  <path d="M56.4 56.4 L103.6 103.6" stroke="#FFFFFF" stroke-width="14.4" stroke-linecap="round" fill="none"/>
+  <path d="M103.6 56.4 L91.8 68.2" stroke="url(#bannerAccent)" stroke-width="14.4" stroke-linecap="round" fill="none"/>
+  <path d="M68.2 91.8 L56.4 103.6" stroke="url(#bannerAccent)" stroke-width="14.4" stroke-linecap="round" fill="none"/>
+  <text x="164" y="103" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="68" font-weight="700" letter-spacing="-1.4" fill="#0F172A">RustDesk<tspan fill="#3B66F5" font-weight="800">X</tspan></text>
+</svg>

@@ -1,0 +1,4 @@
+/target/
+/src/version.rs
+/data/
+/.env

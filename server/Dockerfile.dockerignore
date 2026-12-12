@@ -1,0 +1,12 @@
+*
+!libs/
+!libs/hbb_common/
+!libs/hbb_common/**
+!server/
+!server/**
+!server/prebuilt/
+!server/prebuilt/**
+server/target/
+server/data/
+server/src/version.rs
+libs/hbb_common/target/

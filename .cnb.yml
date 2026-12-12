@@ -1,0 +1,238 @@
+"v*":
+  tag_push:
+    - name: release-and-amd64
+      runner:
+        tags: cnb:arch:amd64
+      services:
+        - docker
+      stages:
+        - name: build-server-amd64
+          image: rust:1-bookworm
+          env:
+            CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+          script: |
+            bash -euo pipefail <<'EOF'
+            TAG="${CNB_BRANCH}"
+            if ! printf '%s' "${TAG}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "tag must look like v0.0.1, got: ${TAG}" >&2
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              pkg-config \
+              libssl-dev \
+              libclang-dev \
+              cmake \
+              protobuf-compiler \
+              python3 \
+              python3-z3
+
+            python3 .github/scripts/set-version.py --self-test
+            python3 .github/scripts/set-version.py --version "${VERSION}" --build-number 1
+            python3 scripts/verify_invariants_z3.py
+
+            cargo test --locked --manifest-path server/Cargo.toml --lib --bins
+            cargo build --locked --release --manifest-path server/Cargo.toml --bins
+
+            for bin in hbbs hbbr; do
+              ver_out="$("./server/target/release/${bin}" --version)"
+              echo "${bin}: ${ver_out}"
+              if [[ "${ver_out}" != *"${VERSION}"* ]]; then
+                echo "Expected ${bin} --version to contain ${VERSION}, got: ${ver_out}" >&2
+                exit 1
+              fi
+            done
+
+            rm -rf release server/prebuilt
+            mkdir -p release server/prebuilt
+            cp server/target/release/hbbs server/target/release/hbbr server/target/release/rustdesk-utils server/prebuilt/
+            chmod 0755 server/prebuilt/hbbs server/prebuilt/hbbr server/prebuilt/rustdesk-utils
+
+            STAGE="rustdeskx-server-${VERSION}-linux-amd64"
+            rm -rf "${STAGE}"
+            mkdir -p "${STAGE}"
+            cp server/target/release/hbbs server/target/release/hbbr server/target/release/rustdesk-utils "${STAGE}/"
+            cp server/Dockerfile server/docker-compose.yml server/deploy.sh server/README.md "${STAGE}/"
+            tar -czf "release/${STAGE}.tar.gz" "${STAGE}"
+            rm -rf "${STAGE}"
+            (cd release && sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256")
+            ls -lh release/
+
+            git fetch --tags --force --quiet 2>/dev/null || true
+            PREV="$(git describe --tags --match 'v[0-9]*' --exclude '*-*' --abbrev=0 "${CNB_COMMIT}^" 2>/dev/null || true)"
+            if [ -n "${PREV}" ]; then
+              CHANGELOG_LINE="Full Changelog: [${PREV}...${TAG}](https://cnb.cool/${CNB_REPO_SLUG}/-/compare/${PREV}...${TAG})"
+            else
+              CHANGELOG_LINE="Release Tag: [${TAG}](https://cnb.cool/${CNB_REPO_SLUG}/-/releases/tag/${TAG})"
+            fi
+            cat > release-notes.md <<NOTES
+            ${CHANGELOG_LINE}
+
+            ### CNB Docker 镜像（中国大陆免登录拉取）
+            - Server: \`${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server:${TAG}\`
+            - Latest: \`${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server:latest\`
+            NOTES
+            EOF
+
+        - name: docker-login
+          script: docker login -u "${CNB_TOKEN_USER_NAME}" -p "${CNB_TOKEN}" "${CNB_DOCKER_REGISTRY}"
+
+        - name: docker-build-amd64
+          script: |
+            set -eu
+            TAG="${CNB_BRANCH}"
+            SERVER_IMAGE="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server"
+            docker build \
+              --file server/Dockerfile \
+              --target release-prebuilt \
+              -t "${SERVER_IMAGE}:${TAG}-linux-amd64" .
+            docker push "${SERVER_IMAGE}:${TAG}-linux-amd64"
+
+        - name: resolve-amd64
+          type: cnb:resolve
+          options:
+            key: docker-amd64
+
+        - name: await-docker-manifest
+          type: cnb:await
+          options:
+            key: docker-manifest-ready
+
+        - name: create-release
+          type: git:release
+          options:
+            title: RustDeskX ${CNB_BRANCH}
+            descriptionFromFile: release-notes.md
+            preRelease: false
+            latest: true
+
+        - name: upload-amd64-attachments
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - "./release/rustdeskx-server-*-linux-amd64.tar.gz*"
+
+        - name: resolve-release-created
+          type: cnb:resolve
+          options:
+            key: cnb-release-ready
+
+    - name: release-and-arm64
+      runner:
+        tags: cnb:arch:arm64:v8
+      services:
+        - docker
+      stages:
+        - name: build-server-arm64
+          image: rust:1-bookworm
+          env:
+            CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+          script: |
+            bash -euo pipefail <<'EOF'
+            TAG="${CNB_BRANCH}"
+            if ! printf '%s' "${TAG}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "tag must look like v0.0.1, got: ${TAG}" >&2
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              pkg-config \
+              libssl-dev \
+              libclang-dev \
+              cmake \
+              protobuf-compiler \
+              python3
+
+            python3 .github/scripts/set-version.py --version "${VERSION}" --build-number 1
+            cargo build --locked --release --manifest-path server/Cargo.toml --bins
+
+            for bin in hbbs hbbr; do
+              ver_out="$("./server/target/release/${bin}" --version)"
+              echo "${bin}: ${ver_out}"
+              if [[ "${ver_out}" != *"${VERSION}"* ]]; then
+                echo "Expected ${bin} --version to contain ${VERSION}, got: ${ver_out}" >&2
+                exit 1
+              fi
+            done
+
+            rm -rf release server/prebuilt
+            mkdir -p release server/prebuilt
+            cp server/target/release/hbbs server/target/release/hbbr server/target/release/rustdesk-utils server/prebuilt/
+            chmod 0755 server/prebuilt/hbbs server/prebuilt/hbbr server/prebuilt/rustdesk-utils
+
+            STAGE="rustdeskx-server-${VERSION}-linux-arm64"
+            rm -rf "${STAGE}"
+            mkdir -p "${STAGE}"
+            cp server/target/release/hbbs server/target/release/hbbr server/target/release/rustdesk-utils "${STAGE}/"
+            cp server/Dockerfile server/docker-compose.yml server/deploy.sh server/README.md "${STAGE}/"
+            tar -czf "release/${STAGE}.tar.gz" "${STAGE}"
+            rm -rf "${STAGE}"
+            (cd release && sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256")
+            ls -lh release/
+            EOF
+
+        - name: docker-login
+          script: docker login -u "${CNB_TOKEN_USER_NAME}" -p "${CNB_TOKEN}" "${CNB_DOCKER_REGISTRY}"
+
+        - name: docker-build-arm64
+          script: |
+            set -eu
+            TAG="${CNB_BRANCH}"
+            SERVER_IMAGE="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server"
+            docker build \
+              --file server/Dockerfile \
+              --target release-prebuilt \
+              -t "${SERVER_IMAGE}:${TAG}-linux-arm64" .
+            docker push "${SERVER_IMAGE}:${TAG}-linux-arm64"
+
+        - name: resolve-arm64
+          type: cnb:resolve
+          options:
+            key: docker-arm64
+
+        - name: await-release-created
+          type: cnb:await
+          options:
+            key: cnb-release-ready
+
+        - name: upload-arm64-attachments
+          image: cnbcool/attachments:latest
+          settings:
+            attachments:
+              - "./release/rustdeskx-server-*-linux-arm64.tar.gz*"
+
+    - name: docker-manifest
+      runner:
+        tags: cnb:arch:amd64
+      services:
+        - docker
+      stages:
+        - name: await-amd64
+          type: cnb:await
+          options:
+            key: docker-amd64
+
+        - name: await-arm64
+          type: cnb:await
+          options:
+            key: docker-arm64
+
+        - name: manifest-server
+          image: cnbcool/manifest:latest
+          settings:
+            target:
+              - ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server:${CNB_BRANCH}
+              - ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server:latest
+            template: ${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}/server:${CNB_BRANCH}-OS-ARCH
+            platforms:
+              - linux/amd64
+              - linux/arm64
+
+        - name: resolve-docker-manifest
+          type: cnb:resolve
+          options:
+            key: docker-manifest-ready
